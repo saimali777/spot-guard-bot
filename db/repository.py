@@ -142,14 +142,14 @@ class PostgresRepository:
             session_version=int(updated[0]),
         )
 
-    def get_idempotent_response(
+    def get_idempotency_record(
         self,
         *,
         mode_epoch: int,
         idempotency_key: str,
     ) -> dict[str, Any] | None:
         sql = """
-            SELECT response_json
+            SELECT response_json, payload_hash
             FROM order_idempotency
             WHERE mode_epoch = %s AND idempotency_key = %s
         """
@@ -158,8 +158,21 @@ class PostgresRepository:
             row = cur.fetchone()
             if row is None:
                 return None
-            payload = row[0]
-            return payload if isinstance(payload, dict) else json.loads(payload)
+            raw_payload, payload_hash = row[0], row[1]
+            payload = raw_payload if isinstance(raw_payload, dict) else json.loads(raw_payload)
+            return {"response_json": payload, "payload_hash": payload_hash}
+
+    def get_idempotent_response(
+        self,
+        *,
+        mode_epoch: int,
+        idempotency_key: str,
+    ) -> dict[str, Any] | None:
+        record = self.get_idempotency_record(
+            mode_epoch=mode_epoch,
+            idempotency_key=idempotency_key,
+        )
+        return record["response_json"] if record is not None else None
 
     def append_ledger_and_idempotency(
         self,
@@ -170,6 +183,7 @@ class PostgresRepository:
         entry_type: str,
         amount_delta: Decimal,
         response_payload: dict[str, Any],
+        payload_hash: str | None = None,
         session_id: int | str = 1,
     ) -> None:
         sid = _normalize_session_id(session_id)
@@ -216,10 +230,12 @@ class PostgresRepository:
                 mode_epoch,
                 idempotency_key,
                 client_order_id,
-                response_json
+                response_json,
+                payload_hash
             )
-            VALUES (%s, %s, %s, %s::jsonb)
-            ON CONFLICT (mode_epoch, idempotency_key) DO NOTHING
+            VALUES (%s, %s, %s, %s::jsonb, %s)
+            ON CONFLICT (mode_epoch, idempotency_key) DO UPDATE
+            SET payload_hash = COALESCE(order_idempotency.payload_hash, EXCLUDED.payload_hash)
         """
         with self._connect() as conn, conn.cursor() as cur:
             cur.execute(session_sql, (sid,))
@@ -246,7 +262,13 @@ class PostgresRepository:
             )
             cur.execute(
                 idem_sql,
-                (mode_epoch, idempotency_key, str(client_order_id), json.dumps(response_payload)),
+                (
+                    mode_epoch,
+                    idempotency_key,
+                    str(client_order_id),
+                    json.dumps(response_payload),
+                    payload_hash,
+                ),
             )
             conn.commit()
 

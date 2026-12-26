@@ -34,17 +34,30 @@ def _get_cached_response(
     *,
     mode_epoch: int,
     idempotency_key: str,
+    req_hash: str | None = None,
 ) -> dict | None:
+    cache_key = (mode_epoch, idempotency_key)
     if rt.repository is not None:
-        stored = rt.repository.get_idempotent_response(
+        record = rt.repository.get_idempotency_record(
             mode_epoch=mode_epoch,
             idempotency_key=idempotency_key,
         )
-        if stored is not None:
+        if record is not None:
+            stored_hash = record.get("payload_hash")
+            if req_hash and stored_hash and stored_hash != req_hash:
+                raise HTTPException(
+                    status_code=409,
+                    detail={
+                        "code": ErrorCode.EPOCH_CONFLICT.value,
+                        "message": "Idempotency-Key reused with different request payload",
+                    },
+                )
+            stored = record["response_json"]
+            rt.idempotency_cache[cache_key] = stored
+            if stored_hash:
+                rt.idempotency_hashes[idempotency_key] = stored_hash
             return stored
-    return rt.idempotency_cache.get((mode_epoch, idempotency_key))
-
-
+    return rt.idempotency_cache.get(cache_key)
 def _commit_idempotent_ledger(
     rt: AppRuntime,
     *,
@@ -55,6 +68,7 @@ def _commit_idempotent_ledger(
     filled_qty: Decimal | None,
     avg_fill_price: Decimal | None,
     payload: OrderSubmitResponse,
+    payload_hash: str | None = None,
 ) -> None:
     dumped = payload.model_dump(mode="json")
     rt.idempotency_cache[(mode_epoch, idempotency_key)] = payload.model_dump()
@@ -79,6 +93,7 @@ def _commit_idempotent_ledger(
         entry_type=entry_type,
         amount_delta=amount_delta,
         response_payload=dumped,
+        payload_hash=payload_hash,
     )
 
 
@@ -208,6 +223,7 @@ def submit_order(
                 filled_qty=result.filled_qty,
                 avg_fill_price=result.avg_fill_price,
                 payload=payload,
+                payload_hash=req_hash,
             )
         else:
             rt.idempotency_cache[idem_key] = payload.model_dump()
