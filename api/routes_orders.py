@@ -77,8 +77,8 @@ def _commit_idempotent_ledger(
     if rt.repository is None:
         return
 
-    qty = filled_qty if filled_qty is not None else Decimal("0")
-    price = avg_fill_price if avg_fill_price is not None else Decimal("0")
+    qty = filled_qty if filled_qty is not None else Decimal(0)
+    price = avg_fill_price if avg_fill_price is not None else Decimal(0)
     notional = qty * price
 
     if _normalize_side(side) == "BUY":
@@ -191,8 +191,8 @@ def submit_order(
             base_amount=snap.base_amount,
             daily_realized_pnl=snap.daily_realized_pnl,
             risk_budget_usdt=req.qty * req.ref_price,
-            exchange_max_usdt=Decimal("5000"),
-            min_notional_usdt=Decimal("10"),
+            exchange_max_usdt=Decimal(5000),
+            min_notional_usdt=Decimal(10),
         )
         if not gate.allowed:
             payload = OrderSubmitResponse(
@@ -226,7 +226,7 @@ def submit_order(
             base_snap = rt.snapshot if rt.repository is not None else snap
             settled = settle_order_fill(
                 base_snap,
-                pnl_delta=Decimal("0"),
+                pnl_delta=Decimal(0),
                 count_as_trade=True,
                 flight_delta=0,
             )

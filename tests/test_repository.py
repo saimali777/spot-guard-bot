@@ -58,11 +58,11 @@ def _sample_snapshot(version: int = 1) -> SessionSnapshot:
         mode_epoch=1,
         cycle_key="2026-12",
         state=SessionState.ACTIVE_MONITORING,
-        base_amount=Decimal("100"),
+        base_amount=Decimal(100),
         daily_limit=3,
         trades_used=0,
         extra_limit_approved=0,
-        daily_realized_pnl=Decimal("0"),
+        daily_realized_pnl=Decimal(0),
         daily_loss_locked=False,
         active_flight_orders=0,
         session_version=version,
@@ -96,7 +96,7 @@ def test_save_session_cas_raises_epoch_conflict(monkeypatch: pytest.MonkeyPatch)
 
 
 def test_append_ledger_and_idempotency_executes_both_inserts(monkeypatch: pytest.MonkeyPatch):
-    cursor = _FakeCursor(fetchone_queue=[("paperview", "2026-12", Decimal("0")), (Decimal("10000"),), (1,)], executed=[])
+    cursor = _FakeCursor(fetchone_queue=[("paperview", "2026-12", Decimal(0)), (Decimal(10000),), (1,)], executed=[])
     conn = _FakeConn(cursor_obj=cursor)
     repo = PostgresRepository(dsn="postgresql://fake")
     monkeypatch.setattr(repo, "_connect", lambda: conn)

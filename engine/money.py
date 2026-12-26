@@ -20,4 +20,4 @@ def clamp_notional(
     exchange_max_usdt: Decimal,
 ) -> Decimal:
     cap = min(working_cap_today, risk_budget_usdt, exchange_max_usdt)
-    return quantize_down(max(Decimal("0"), cap))
+    return quantize_down(max(Decimal(0), cap))

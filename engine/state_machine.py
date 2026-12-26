@@ -155,7 +155,7 @@ def rollover_monthly_cycle(snap: SessionSnapshot, new_cycle_key: str) -> Session
         cycle_key=new_cycle_key,
         trades_used=0,
         extra_limit_approved=0,
-        daily_realized_pnl=Decimal("0"),
+        daily_realized_pnl=Decimal(0),
         daily_loss_locked=False,
         state=SessionState.DISARMED_IDLE,
         session_version=snap.session_version + 1,

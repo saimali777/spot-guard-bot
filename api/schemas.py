@@ -38,12 +38,12 @@ class OrderSubmitRequest(EpochCommandRequest):
     client_order_id: UUID
     symbol: str = Field(min_length=3, max_length=20)
     side: str = Field(pattern="^(BUY|SELL)$")
-    qty: Decimal = Field(gt=Decimal("0"))
-    ref_price: Decimal = Field(gt=Decimal("0"))
+    qty: Decimal = Field(gt=Decimal(0))
+    ref_price: Decimal = Field(gt=Decimal(0))
     selected_timeframe: str = "1h"
     regime_tag: str = "TREND"
-    confidence_score: Decimal = Field(ge=Decimal("0"), le=Decimal("1"))
-    expected_rr: Decimal = Field(ge=Decimal("0"))
+    confidence_score: Decimal = Field(ge=Decimal(0), le=Decimal(1))
+    expected_rr: Decimal = Field(ge=Decimal(0))
     tick_age_ms: int = Field(ge=0)
 
 
@@ -52,8 +52,8 @@ class OrderSubmitResponse(BaseModel):
     status: str
     code: ErrorCode | None = None
     exchange_order_id: str | None = None
-    filled_qty: Decimal = Decimal("0")
-    avg_fill_price: Decimal = Decimal("0")
-    fee_paid: Decimal = Decimal("0")
+    filled_qty: Decimal = Decimal(0)
+    avg_fill_price: Decimal = Decimal(0)
+    fee_paid: Decimal = Decimal(0)
     session: SessionStateResponse
     reason: str = ""

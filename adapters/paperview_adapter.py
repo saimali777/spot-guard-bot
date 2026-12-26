@@ -11,7 +11,7 @@ from engine.money import PRECISION_8, quantize_down, to_decimal
 class PaperViewAdapter(ExecutionAdapter):
     provider_id: ProviderId = ProviderId.PAPERVIEW
     fee_rate: Decimal = Decimal("0.001")  # 0.1% spot fee
-    slippage_bps: Decimal = Decimal("5")  # 0.05% deterministic slippage
+    slippage_bps: Decimal = Decimal(5)  # 0.05% deterministic slippage
     fill_model_version: str = "paperview-v1-deterministic"
 
     def __post_init__(self) -> None:
@@ -23,9 +23,9 @@ class PaperViewAdapter(ExecutionAdapter):
                 accepted=False,
                 status="REJECTED",
                 exchange_order_id=None,
-                filled_qty=Decimal("0"),
-                avg_fill_price=Decimal("0"),
-                fee_paid=Decimal("0"),
+                filled_qty=Decimal(0),
+                avg_fill_price=Decimal(0),
+                fee_paid=Decimal(0),
                 fill_model_version=self.fill_model_version,
                 reason="Provider mismatch",
             )
@@ -35,33 +35,33 @@ class PaperViewAdapter(ExecutionAdapter):
         if existing is not None:
             return existing
 
-        if req.qty <= Decimal("0") or req.ref_price <= Decimal("0"):
+        if req.qty <= Decimal(0) or req.ref_price <= Decimal(0):
             rejected = OrderResult(
                 accepted=False,
                 status="REJECTED",
                 exchange_order_id=None,
-                filled_qty=Decimal("0"),
-                avg_fill_price=Decimal("0"),
-                fee_paid=Decimal("0"),
+                filled_qty=Decimal(0),
+                avg_fill_price=Decimal(0),
+                fee_paid=Decimal(0),
                 fill_model_version=self.fill_model_version,
                 reason="Invalid qty or ref_price",
             )
             self._orders[key] = rejected
             return rejected
 
-        slip_mult = to_decimal(self.slippage_bps) / Decimal("10000")
+        slip_mult = to_decimal(self.slippage_bps) / Decimal(10000)
         if req.side == "BUY":
-            fill_price = quantize_down(req.ref_price * (Decimal("1") + slip_mult), PRECISION_8)
+            fill_price = quantize_down(req.ref_price * (Decimal(1) + slip_mult), PRECISION_8)
         elif req.side == "SELL":
-            fill_price = quantize_down(max(Decimal("0"), req.ref_price * (Decimal("1") - slip_mult)), PRECISION_8)
+            fill_price = quantize_down(max(Decimal(0), req.ref_price * (Decimal(1) - slip_mult)), PRECISION_8)
         else:
             rejected = OrderResult(
                 accepted=False,
                 status="REJECTED",
                 exchange_order_id=None,
-                filled_qty=Decimal("0"),
-                avg_fill_price=Decimal("0"),
-                fee_paid=Decimal("0"),
+                filled_qty=Decimal(0),
+                avg_fill_price=Decimal(0),
+                fee_paid=Decimal(0),
                 fill_model_version=self.fill_model_version,
                 reason="Unsupported side",
             )
@@ -93,9 +93,9 @@ class PaperViewAdapter(ExecutionAdapter):
             accepted=False,
             status="REJECTED",
             exchange_order_id=exchange_order_id,
-            filled_qty=Decimal("0"),
-            avg_fill_price=Decimal("0"),
-            fee_paid=Decimal("0"),
+            filled_qty=Decimal(0),
+            avg_fill_price=Decimal(0),
+            fee_paid=Decimal(0),
             fill_model_version=self.fill_model_version,
             reason="Order not found in epoch",
         )

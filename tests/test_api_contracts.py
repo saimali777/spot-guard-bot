@@ -20,7 +20,7 @@ def test_binance_adapter_rejects_provider_mismatch():
         symbol="BTCUSDT",
         side="BUY",
         qty=Decimal("0.01"),
-        ref_price=Decimal("90000"),
+        ref_price=Decimal(90000),
         selected_timeframe="1h",
         regime_tag="TREND",
         confidence_score=Decimal("0.85"),
@@ -38,20 +38,20 @@ def test_binance_filters_zero_and_min_notional():
         step_size=Decimal("0.001"),
         tick_size=Decimal("0.01"),
         min_qty=Decimal("0.001"),
-        max_qty=Decimal("1000"),
-        min_notional=Decimal("10"),
+        max_qty=Decimal(1000),
+        min_notional=Decimal(10),
     )
 
     zero_res = validate_and_quantize_order(
         qty=Decimal("0.0001"),
-        price=Decimal("90000"),
+        price=Decimal(90000),
         filters=filters,
     )
     assert not zero_res.ok
 
     notional_res = validate_and_quantize_order(
         qty=Decimal("0.001"),
-        price=Decimal("5000"),
+        price=Decimal(5000),
         filters=filters,
     )
     assert not notional_res.ok
@@ -77,11 +77,11 @@ def test_orders_submit_gate_rejection_is_idempotent_in_cache():
             mode_epoch=1,
             cycle_key="2026-12",
             state=SessionState.ACTIVE_MONITORING,
-            base_amount=Decimal("100"),
+            base_amount=Decimal(100),
             daily_limit=3,
             trades_used=0,
             extra_limit_approved=0,
-            daily_realized_pnl=Decimal("0"),
+            daily_realized_pnl=Decimal(0),
             daily_loss_locked=False,
             active_flight_orders=0,
         )
@@ -140,11 +140,11 @@ def test_orders_submit_same_key_different_payload_returns_409():
             mode_epoch=1,
             cycle_key="2026-12",
             state=SessionState.ACTIVE_MONITORING,
-            base_amount=Decimal("100"),
+            base_amount=Decimal(100),
             daily_limit=3,
             trades_used=0,
             extra_limit_approved=0,
-            daily_realized_pnl=Decimal("0"),
+            daily_realized_pnl=Decimal(0),
             daily_loss_locked=False,
             active_flight_orders=0,
         )
@@ -201,11 +201,11 @@ def test_orders_submit_in_flight_duplicate_tap_returns_409():
             mode_epoch=1,
             cycle_key="2026-12",
             state=SessionState.ACTIVE_MONITORING,
-            base_amount=Decimal("100"),
+            base_amount=Decimal(100),
             daily_limit=3,
             trades_used=0,
             extra_limit_approved=0,
-            daily_realized_pnl=Decimal("0"),
+            daily_realized_pnl=Decimal(0),
             daily_loss_locked=False,
             active_flight_orders=0,
         )

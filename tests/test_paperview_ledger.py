@@ -59,7 +59,7 @@ def test_paperview_epoch_isolation_on_fetch():
 
 
 def test_paperview_decimal_fee_and_slippage():
-    adapter = PaperViewAdapter(fee_rate=Decimal("0.001"), slippage_bps=Decimal("10"))
+    adapter = PaperViewAdapter(fee_rate=Decimal("0.001"), slippage_bps=Decimal(10))
     req = _req(epoch=1, side="BUY", qty="2", price="100")
 
     res = adapter.submit_order(req)
@@ -74,8 +74,8 @@ def test_binance_spot_fails_closed_when_disabled_and_validates_filters():
         step_size=Decimal("0.001"),
         tick_size=Decimal("0.01"),
         min_qty=Decimal("0.001"),
-        max_qty=Decimal("100"),
-        min_notional=Decimal("10"),
+        max_qty=Decimal(100),
+        min_notional=Decimal(10),
     )
     adapter = BinanceSpotAdapter(
         live_submit_enabled=False,
@@ -90,7 +90,7 @@ def test_binance_spot_fails_closed_when_disabled_and_validates_filters():
         symbol="BTCUSDT",
         side="BUY",
         qty=Decimal("0.01"),
-        ref_price=Decimal("50000"),
+        ref_price=Decimal(50000),
         selected_timeframe="1h",
         regime_tag="TREND",
         confidence_score=Decimal("0.80"),
@@ -107,8 +107,8 @@ def test_binance_spot_enabled_without_rest_client_fails_closed_to_reconciling():
         step_size=Decimal("0.001"),
         tick_size=Decimal("0.01"),
         min_qty=Decimal("0.001"),
-        max_qty=Decimal("100"),
-        min_notional=Decimal("10"),
+        max_qty=Decimal(100),
+        min_notional=Decimal(10),
     )
     adapter = BinanceSpotAdapter(
         live_submit_enabled=True,
@@ -123,7 +123,7 @@ def test_binance_spot_enabled_without_rest_client_fails_closed_to_reconciling():
         symbol="BTCUSDT",
         side="BUY",
         qty=Decimal("0.01"),
-        ref_price=Decimal("50000"),
+        ref_price=Decimal(50000),
         selected_timeframe="1h",
         regime_tag="TREND",
         confidence_score=Decimal("0.80"),

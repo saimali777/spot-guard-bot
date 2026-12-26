@@ -21,11 +21,11 @@ def _base_snap() -> SessionSnapshot:
         mode_epoch=1,
         cycle_key="2026-12",
         state=SessionState.DISARMED_IDLE,
-        base_amount=Decimal("100"),
+        base_amount=Decimal(100),
         daily_limit=3,
         trades_used=0,
         extra_limit_approved=0,
-        daily_realized_pnl=Decimal("0"),
+        daily_realized_pnl=Decimal(0),
         daily_loss_locked=False,
         active_flight_orders=0,
         session_version=1,
@@ -54,11 +54,11 @@ def test_kill_requires_explicit_reset_before_arm():
 
 
 def test_compounding_cap_and_daily_loss_hard_lock():
-    assert compute_working_cap(Decimal("100"), Decimal("20")) == Decimal("110.0")
-    assert compute_working_cap(Decimal("100"), Decimal("-20")) == Decimal("100")
+    assert compute_working_cap(Decimal(100), Decimal(20)) == Decimal("110.0")
+    assert compute_working_cap(Decimal(100), Decimal(-20)) == Decimal(100)
 
     snap = _base_snap()
-    locked = record_realized_pnl(snap, Decimal("-100"))
+    locked = record_realized_pnl(snap, Decimal(-100))
     assert locked.daily_loss_locked is True
     assert locked.state == SessionState.LOCKED_DAILY_LOSS
 
@@ -72,7 +72,7 @@ def test_limit_pause_and_reapproval():
     for _ in range(3):
         snap = settle_order_fill(
             snap,
-            pnl_delta=Decimal("1"),
+            pnl_delta=Decimal(1),
             count_as_trade=True,
             flight_delta=0,
         )
@@ -96,11 +96,11 @@ def test_gate_blocks_stale_and_low_confidence():
         trades_used=0,
         daily_limit=3,
         extra_limit_approved=0,
-        base_amount=Decimal("100"),
-        daily_realized_pnl=Decimal("0"),
-        risk_budget_usdt=Decimal("25"),
-        exchange_max_usdt=Decimal("500"),
-        min_notional_usdt=Decimal("10"),
+        base_amount=Decimal(100),
+        daily_realized_pnl=Decimal(0),
+        risk_budget_usdt=Decimal(25),
+        exchange_max_usdt=Decimal(500),
+        min_notional_usdt=Decimal(10),
     )
     assert not stale.allowed
     assert stale.code == ErrorCode.STALE_MARKET_DATA
@@ -117,11 +117,11 @@ def test_gate_blocks_stale_and_low_confidence():
         trades_used=0,
         daily_limit=3,
         extra_limit_approved=0,
-        base_amount=Decimal("100"),
-        daily_realized_pnl=Decimal("0"),
-        risk_budget_usdt=Decimal("25"),
-        exchange_max_usdt=Decimal("500"),
-        min_notional_usdt=Decimal("10"),
+        base_amount=Decimal(100),
+        daily_realized_pnl=Decimal(0),
+        risk_budget_usdt=Decimal(25),
+        exchange_max_usdt=Decimal(500),
+        min_notional_usdt=Decimal(10),
     )
     assert not low_conf.allowed
     assert low_conf.code == ErrorCode.GATE_REJECTED
@@ -129,11 +129,11 @@ def test_gate_blocks_stale_and_low_confidence():
 
 def test_monthly_rollover_resets_counters_and_stays_disarmed():
     snap = _base_snap()
-    snap = settle_order_fill(snap, pnl_delta=Decimal("15"), count_as_trade=True, flight_delta=0)
+    snap = settle_order_fill(snap, pnl_delta=Decimal(15), count_as_trade=True, flight_delta=0)
     rolled = rollover_monthly_cycle(snap, "2027-01")
     assert rolled.cycle_key == "2027-01"
     assert rolled.trades_used == 0
-    assert rolled.daily_realized_pnl == Decimal("0")
+    assert rolled.daily_realized_pnl == Decimal(0)
     assert rolled.state == SessionState.DISARMED_IDLE
 
 def test_in_flight_orders_block_arm_and_reset():
@@ -143,7 +143,7 @@ def test_in_flight_orders_block_arm_and_reset():
     assert not reset_blocked.ok
     assert reset_blocked.code == ErrorCode.RECONCILING_FLIGHT
 
-    settled = settle_order_fill(snap, pnl_delta=Decimal("0"), count_as_trade=False, flight_delta=-1)
+    settled = settle_order_fill(snap, pnl_delta=Decimal(0), count_as_trade=False, flight_delta=-1)
     assert settled.active_flight_orders == 0
     assert settled.state == SessionState.KILLED_MANUAL
 
@@ -154,11 +154,11 @@ def test_in_flight_orders_block_arm_and_reset():
 
 def test_late_fill_preserves_killed_state_and_sets_loss_lock():
     killed = replace(_base_snap(), state=SessionState.KILLED_MANUAL, active_flight_orders=1)
-    settled = settle_order_fill(killed, pnl_delta=Decimal("-150"), count_as_trade=True)
+    settled = settle_order_fill(killed, pnl_delta=Decimal(-150), count_as_trade=True)
 
     assert settled.state == SessionState.KILLED_MANUAL
     assert settled.daily_loss_locked is True
-    assert settled.daily_realized_pnl == Decimal("-150")
+    assert settled.daily_realized_pnl == Decimal(-150)
     assert settled.active_flight_orders == 0
 
 

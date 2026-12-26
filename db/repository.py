@@ -253,7 +253,7 @@ class PostgresRepository:
             else:
                 cur.execute(cycle_bal_sql, (provider_id, mode_epoch, cycle_key))
                 cyc_row = cur.fetchone()
-                base_bal = Decimal(str(cyc_row[0])) if cyc_row is not None else Decimal("0")
+                base_bal = Decimal(str(cyc_row[0])) if cyc_row is not None else Decimal(0)
             balance_after = base_bal + Decimal(str(amount_delta))
 
             cur.execute(seq_sql, (sid,))
@@ -281,7 +281,7 @@ class PostgresRepository:
         provider_id: str,
         mode_epoch: int,
         cycle_key: str,
-        starting_balance: Decimal = Decimal("10000"),
+        starting_balance: Decimal = Decimal(10000),
     ) -> None:
         select_sql = """
             SELECT 1
