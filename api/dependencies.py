@@ -18,6 +18,8 @@ class AppRuntime:
     paperview: PaperViewAdapter
     binance_spot: BinanceSpotAdapter
     idempotency_cache: dict[tuple[int, str], dict]
+    idempotency_hashes: dict[tuple[int, str], str]
+    in_flight_keys: set[tuple[int, str]]
     repository: PostgresRepository | None = None
 
     @property
@@ -58,6 +60,8 @@ def create_default_runtime() -> AppRuntime:
         paperview=PaperViewAdapter(),
         binance_spot=BinanceSpotAdapter(live_submit_enabled=False),
         idempotency_cache={},
+        idempotency_hashes={},
+        in_flight_keys=set(),
         repository=repo,
     )
 

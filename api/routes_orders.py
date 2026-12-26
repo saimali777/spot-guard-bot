@@ -1,4 +1,6 @@
-from decimal import Decimal
+﻿from decimal import Decimal
+import hashlib
+import json
 
 from fastapi import APIRouter, Depends, Header, HTTPException
 
@@ -16,6 +18,15 @@ router = APIRouter(prefix="/orders", tags=["orders"])
 def _normalize_side(side: object) -> str:
     value = side.value if hasattr(side, "value") else str(side)
     return value.upper()
+
+
+def _request_hash(req: OrderSubmitRequest) -> str:
+    canonical = json.dumps(
+        req.model_dump(mode="json"),
+        sort_keys=True,
+        separators=(",", ":"),
+    ).encode("utf-8")
+    return hashlib.sha256(canonical).hexdigest()
 
 
 def _get_cached_response(
@@ -84,95 +95,123 @@ def submit_order(
             detail={"code": ErrorCode.EPOCH_CONFLICT.value, "message": "Provider or mode_epoch mismatch"},
         )
 
+    req_hash = _request_hash(req)
+    idem_key = (req.mode_epoch, idempotency_key)
+
+    expected_hash = rt.idempotency_hashes.get(idem_key)
+    if expected_hash is not None and expected_hash != req_hash:
+        raise HTTPException(
+            status_code=409,
+            detail={
+                "code": ErrorCode.EPOCH_CONFLICT.value,
+                "message": "Idempotency-Key reused with different request payload",
+            },
+        )
+
+    if idem_key in rt.in_flight_keys:
+        raise HTTPException(
+            status_code=409,
+            detail={
+                "code": ErrorCode.EPOCH_CONFLICT.value,
+                "message": "Order submission with this Idempotency-Key is already in flight",
+            },
+        )
+
     cached = _get_cached_response(
         rt,
         mode_epoch=req.mode_epoch,
         idempotency_key=idempotency_key,
     )
     if cached is not None:
+        rt.idempotency_hashes.setdefault(idem_key, req_hash)
         return OrderSubmitResponse(**cached)
 
-    gate = evaluate_entry_gate(
-        session_state=snap.state,
-        confidence_score=req.confidence_score,
-        min_confidence=Decimal("0.70"),
-        fee_adjusted_rr=req.expected_rr,
-        min_rr=Decimal("1.20"),
-        tick_age_ms=req.tick_age_ms,
-        max_stale_ms=3_000,
-        daily_loss_locked=snap.daily_loss_locked,
-        trades_used=snap.trades_used,
-        daily_limit=snap.daily_limit,
-        extra_limit_approved=snap.extra_limit_approved,
-        base_amount=snap.base_amount,
-        daily_realized_pnl=snap.daily_realized_pnl,
-        risk_budget_usdt=req.qty * req.ref_price,
-        exchange_max_usdt=Decimal("5000"),
-        min_notional_usdt=Decimal("10"),
-    )
-    if not gate.allowed:
-        payload = OrderSubmitResponse(
-            accepted=False,
-            status="REJECTED",
-            code=gate.code,
-            session=_to_response(rt),
-            reason=gate.reason,
+    rt.idempotency_hashes[idem_key] = req_hash
+    rt.in_flight_keys.add(idem_key)
+    try:
+        gate = evaluate_entry_gate(
+            session_state=snap.state,
+            confidence_score=req.confidence_score,
+            min_confidence=Decimal("0.70"),
+            fee_adjusted_rr=req.expected_rr,
+            min_rr=Decimal("1.20"),
+            tick_age_ms=req.tick_age_ms,
+            max_stale_ms=3_000,
+            daily_loss_locked=snap.daily_loss_locked,
+            trades_used=snap.trades_used,
+            daily_limit=snap.daily_limit,
+            extra_limit_approved=snap.extra_limit_approved,
+            base_amount=snap.base_amount,
+            daily_realized_pnl=snap.daily_realized_pnl,
+            risk_budget_usdt=req.qty * req.ref_price,
+            exchange_max_usdt=Decimal("5000"),
+            min_notional_usdt=Decimal("10"),
         )
-        rt.idempotency_cache[(req.mode_epoch, idempotency_key)] = payload.model_dump()
-        return payload
+        if not gate.allowed:
+            payload = OrderSubmitResponse(
+                accepted=False,
+                status="REJECTED",
+                code=gate.code,
+                session=_to_response(rt),
+                reason=gate.reason,
+            )
+            rt.idempotency_cache[idem_key] = payload.model_dump()
+            return payload
 
-    adapter = rt.paperview if req.provider_id == ProviderId.PAPERVIEW else rt.binance_spot
-    order_req = OrderRequest(
-        client_order_id=req.client_order_id,
-        provider_id=req.provider_id,
-        mode_epoch=req.mode_epoch,
-        cycle_key=snap.cycle_key,
-        symbol=req.symbol,
-        side=req.side,
-        qty=req.qty,
-        ref_price=req.ref_price,
-        selected_timeframe=req.selected_timeframe,
-        regime_tag=req.regime_tag,
-        confidence_score=req.confidence_score,
-        expected_rr=req.expected_rr,
-    )
-    result = adapter.submit_order(order_req)
-
-    if result.accepted and result.status == "FILLED":
-        settled = settle_order_fill(
-            snap,
-            pnl_delta=Decimal("0"),
-            count_as_trade=True,
-            flight_delta=0,
-        )
-        if rt.repository is not None:
-            settled = _persist_snapshot_cas(rt, snap, settled)
-        rt.snapshot = settled
-
-    payload = OrderSubmitResponse(
-        accepted=result.accepted,
-        status=result.status,
-        code=None if result.accepted else ErrorCode.GATE_REJECTED,
-        exchange_order_id=result.exchange_order_id,
-        filled_qty=result.filled_qty,
-        avg_fill_price=result.avg_fill_price,
-        fee_paid=result.fee_paid,
-        session=_to_response(rt),
-        reason=result.reason,
-    )
-
-    if result.accepted and result.status == "FILLED":
-        _commit_idempotent_ledger(
-            rt,
-            mode_epoch=req.mode_epoch,
-            idempotency_key=idempotency_key,
+        adapter = rt.paperview if req.provider_id == ProviderId.PAPERVIEW else rt.binance_spot
+        order_req = OrderRequest(
             client_order_id=req.client_order_id,
+            provider_id=req.provider_id,
+            mode_epoch=req.mode_epoch,
+            cycle_key=snap.cycle_key,
+            symbol=req.symbol,
             side=req.side,
+            qty=req.qty,
+            ref_price=req.ref_price,
+            selected_timeframe=req.selected_timeframe,
+            regime_tag=req.regime_tag,
+            confidence_score=req.confidence_score,
+            expected_rr=req.expected_rr,
+        )
+        result = adapter.submit_order(order_req)
+
+        if result.accepted and result.status == "FILLED":
+            settled = settle_order_fill(
+                snap,
+                pnl_delta=Decimal("0"),
+                count_as_trade=True,
+                flight_delta=0,
+            )
+            if rt.repository is not None:
+                settled = _persist_snapshot_cas(rt, snap, settled)
+            rt.snapshot = settled
+
+        payload = OrderSubmitResponse(
+            accepted=result.accepted,
+            status=result.status,
+            code=None if result.accepted else ErrorCode.GATE_REJECTED,
+            exchange_order_id=result.exchange_order_id,
             filled_qty=result.filled_qty,
             avg_fill_price=result.avg_fill_price,
-            payload=payload,
+            fee_paid=result.fee_paid,
+            session=_to_response(rt),
+            reason=result.reason,
         )
-    else:
-        rt.idempotency_cache[(req.mode_epoch, idempotency_key)] = payload.model_dump()
 
-    return payload
+        if result.accepted and result.status == "FILLED":
+            _commit_idempotent_ledger(
+                rt,
+                mode_epoch=req.mode_epoch,
+                idempotency_key=idempotency_key,
+                client_order_id=req.client_order_id,
+                side=req.side,
+                filled_qty=result.filled_qty,
+                avg_fill_price=result.avg_fill_price,
+                payload=payload,
+            )
+        else:
+            rt.idempotency_cache[idem_key] = payload.model_dump()
+
+        return payload
+    finally:
+        rt.in_flight_keys.discard(idem_key)
