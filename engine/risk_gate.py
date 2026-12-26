@@ -39,6 +39,12 @@ def evaluate_entry_gate(
     exchange_max_usdt: Decimal,
     min_notional_usdt: Decimal,
 ) -> GateDecision:
+    if daily_loss_locked:
+        return GateDecision(False, ErrorCode.LOCKED_DAILY_LOSS, "Daily loss hard-lock active", Decimal("0"))
+
+    if tick_age_ms > max_stale_ms:
+        return GateDecision(False, ErrorCode.STALE_MARKET_DATA, "Market feed is stale", Decimal("0"))
+
     if session_state != SessionState.ACTIVE_MONITORING:
         return GateDecision(
             False,
@@ -46,12 +52,6 @@ def evaluate_entry_gate(
             "Session is not actively monitoring",
             Decimal("0"),
         )
-
-    if daily_loss_locked:
-        return GateDecision(False, ErrorCode.LOCKED_DAILY_LOSS, "Daily loss hard-lock active", Decimal("0"))
-
-    if tick_age_ms > max_stale_ms:
-        return GateDecision(False, ErrorCode.STALE_MARKET_DATA, "Market feed is stale", Decimal("0"))
 
     allowed_trades = daily_limit + extra_limit_approved
     if trades_used >= allowed_trades:

@@ -202,6 +202,9 @@ class PostgresRepository:
             SELECT balance_after
             FROM ledger_entries
             WHERE session_id = %s
+              AND provider_id = %s
+              AND mode_epoch = %s
+              AND cycle_key = %s
             ORDER BY seq_id DESC
             LIMIT 1
         """
@@ -243,7 +246,7 @@ class PostgresRepository:
             if sess_row is None:
                 raise KeyError(f"Session '{sid}' not found")
             provider_id, cycle_key, _daily_pnl = sess_row
-            cur.execute(prev_bal_sql, (sid,))
+            cur.execute(prev_bal_sql, (sid, provider_id, mode_epoch, cycle_key))
             prev_row = cur.fetchone()
             if prev_row is not None:
                 base_bal = Decimal(str(prev_row[0]))

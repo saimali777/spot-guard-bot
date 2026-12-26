@@ -1,7 +1,9 @@
-﻿from decimal import Decimal
+from dataclasses import replace
+from decimal import Decimal
 import hashlib
 import json
 
+from db.repository import EpochConflictError
 from fastapi import APIRouter, Depends, Header, HTTPException
 
 from adapters.base import OrderRequest
@@ -123,7 +125,8 @@ def submit_order(
             },
         )
 
-    if idem_key in rt.in_flight_keys:
+    flight_key = (req.mode_epoch, idempotency_key)
+    if flight_key in rt.in_flight_keys:
         raise HTTPException(
             status_code=409,
             detail={
@@ -142,7 +145,36 @@ def submit_order(
         return OrderSubmitResponse(**cached)
 
     rt.idempotency_hashes[idem_key] = req_hash
-    rt.in_flight_keys.add(idem_key)
+    rt.in_flight_keys.add(flight_key)
+    reserved_in_db = False
+    if rt.repository is not None:
+        last_err: Exception | None = None
+        for _ in range(3):
+            snap = rt.repository.fetch_session(1)
+            reserved = replace(
+                snap,
+                active_flight_orders=snap.active_flight_orders + 1,
+            )
+            try:
+                updated_snap = rt.repository.save_session_cas(
+                    reserved,
+                    expected_version=snap.session_version,
+                )
+                rt.snapshot = updated_snap
+                reserved_in_db = True
+                last_err = None
+                break
+            except (EpochConflictError, RuntimeError) as exc:
+                last_err = exc
+        if not reserved_in_db:
+            rt.in_flight_keys.discard(flight_key)
+            raise HTTPException(
+                status_code=409,
+                detail={
+                    "code": ErrorCode.EPOCH_CONFLICT.value,
+                    "message": str(last_err) if last_err else "CAS conflict on flight slot reserve",
+                },
+            )
     try:
         gate = evaluate_entry_gate(
             session_state=snap.state,
@@ -191,20 +223,20 @@ def submit_order(
         result = adapter.submit_order(order_req)
 
         if result.accepted and result.status == "FILLED":
+            base_snap = rt.snapshot if rt.repository is not None else snap
             settled = settle_order_fill(
-                snap,
+                base_snap,
                 pnl_delta=Decimal("0"),
                 count_as_trade=True,
                 flight_delta=0,
             )
-            if rt.repository is not None:
-                settled = _persist_snapshot_cas(rt, snap, settled)
+            settled = _persist_snapshot_cas(rt, base_snap, settled)
             rt.snapshot = settled
 
         payload = OrderSubmitResponse(
             accepted=result.accepted,
             status=result.status,
-            code=None if result.accepted else ErrorCode.GATE_REJECTED,
+            code=None if result.accepted else (getattr(result, "code", None) or ErrorCode.GATE_REJECTED),
             exchange_order_id=result.exchange_order_id,
             filled_qty=result.filled_qty,
             avg_fill_price=result.avg_fill_price,
@@ -230,4 +262,19 @@ def submit_order(
 
         return payload
     finally:
-        rt.in_flight_keys.discard(idem_key)
+        if reserved_in_db and rt.repository is not None:
+            for _ in range(3):
+                cur_snap = rt.repository.fetch_session(1)
+                released = replace(
+                    cur_snap,
+                    active_flight_orders=max(0, cur_snap.active_flight_orders - 1),
+                )
+                try:
+                    rt.snapshot = rt.repository.save_session_cas(
+                        released,
+                        expected_version=cur_snap.session_version,
+                    )
+                    break
+                except (EpochConflictError, RuntimeError):
+                    continue
+        rt.in_flight_keys.discard(flight_key)
