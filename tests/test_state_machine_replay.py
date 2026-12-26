@@ -1,3 +1,4 @@
+from dataclasses import replace
 from decimal import Decimal
 
 from engine.enums import ErrorCode, SessionState
@@ -134,3 +135,40 @@ def test_monthly_rollover_resets_counters_and_stays_disarmed():
     assert rolled.trades_used == 0
     assert rolled.daily_realized_pnl == Decimal("0")
     assert rolled.state == SessionState.DISARMED_IDLE
+
+def test_in_flight_orders_block_arm_and_reset():
+    snap = replace(_base_snap(), state=SessionState.KILLED_MANUAL, active_flight_orders=1)
+
+    reset_blocked = reset_killed_to_disarmed(snap, "paperview", 1)
+    assert not reset_blocked.ok
+    assert reset_blocked.code == ErrorCode.RECONCILING_FLIGHT
+
+    settled = settle_order_fill(snap, pnl_delta=Decimal("0"), count_as_trade=False, flight_delta=-1)
+    assert settled.active_flight_orders == 0
+    assert settled.state == SessionState.KILLED_MANUAL
+
+    reset_ok = reset_killed_to_disarmed(settled, "paperview", 1)
+    assert reset_ok.ok
+    assert reset_ok.snapshot.state == SessionState.DISARMED_IDLE
+
+
+def test_late_fill_preserves_killed_state_and_sets_loss_lock():
+    killed = replace(_base_snap(), state=SessionState.KILLED_MANUAL, active_flight_orders=1)
+    settled = settle_order_fill(killed, pnl_delta=Decimal("-150"), count_as_trade=True)
+
+    assert settled.state == SessionState.KILLED_MANUAL
+    assert settled.daily_loss_locked is True
+    assert settled.daily_realized_pnl == Decimal("-150")
+    assert settled.active_flight_orders == 0
+
+
+def test_mutations_reject_epoch_and_provider_mismatch():
+    snap = replace(_base_snap(), state=SessionState.PAUSED_LIMIT_REACHED)
+
+    bad_extend_epoch = extend_trade_limit(snap, "paperview", 2, 1)
+    assert not bad_extend_epoch.ok
+    assert bad_extend_epoch.code == ErrorCode.EPOCH_CONFLICT
+
+    bad_kill_provider = kill_session(snap, "binance_spot", 1)
+    assert not bad_kill_provider.ok
+    assert bad_kill_provider.code == ErrorCode.EPOCH_CONFLICT

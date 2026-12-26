@@ -117,12 +117,12 @@ def settle_order_fill(
     locked = snap.daily_loss_locked or (new_pnl <= loss_limit)
 
     allowed_trades = snap.daily_limit + snap.extra_limit_approved
-    if locked:
+    if snap.state == SessionState.KILLED_MANUAL:
+        next_state = SessionState.KILLED_MANUAL
+    elif locked:
         next_state = SessionState.LOCKED_DAILY_LOSS
     elif new_flight > 0:
         next_state = SessionState.RECONCILING_FLIGHT
-    elif snap.state == SessionState.KILLED_MANUAL:
-        next_state = SessionState.KILLED_MANUAL
     elif new_trades >= allowed_trades and snap.state == SessionState.ACTIVE_MONITORING:
         next_state = SessionState.PAUSED_LIMIT_REACHED
     else:
