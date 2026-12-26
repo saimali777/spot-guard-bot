@@ -29,6 +29,14 @@ class AppRuntime:
 
 def create_default_runtime() -> AppRuntime:
     dsn = os.getenv("DATABASE_URL", "").strip()
+    env_mode = (os.getenv("SPOT_GUARD_ENV") or os.getenv("APP_ENV") or "dev").strip().lower()
+    allow_fallback = os.getenv("ALLOW_IN_MEMORY_FALLBACK", "").strip().lower() in {"1", "true", "yes"}
+
+    if not dsn and env_mode in {"live", "prod", "production"} and not allow_fallback:
+        raise RuntimeError(
+            "DATABASE_URL is required when SPOT_GUARD_ENV/APP_ENV is live/prod (or set ALLOW_IN_MEMORY_FALLBACK=1 for dev)."
+        )
+
     repo = PostgresRepository(dsn=dsn) if dsn else None
 
     snap = SessionSnapshot(
