@@ -57,9 +57,11 @@ def _get_cached_response(
             stored = record["response_json"]
             rt.idempotency_cache[cache_key] = stored
             if stored_hash:
-                rt.idempotency_hashes[idempotency_key] = stored_hash
+                rt.idempotency_hashes[cache_key] = stored_hash
             return stored
     return rt.idempotency_cache.get(cache_key)
+
+
 def _commit_idempotent_ledger(
     rt: AppRuntime,
     *,
@@ -102,14 +104,19 @@ def _commit_idempotent_ledger(
 @router.post("/submit", response_model=OrderSubmitResponse)
 def submit_order(
     req: OrderSubmitRequest,
-    idempotency_key: str = Header(..., alias="Idempotency-Key", min_length=8, max_length=128),
+    idempotency_key: str = Header(
+        ..., alias="Idempotency-Key", min_length=8, max_length=128
+    ),
     rt: AppRuntime = Depends(get_runtime),
 ) -> OrderSubmitResponse:
     snap = rt.snapshot
     if snap.provider_id != req.provider_id.value or snap.mode_epoch != req.mode_epoch:
         raise HTTPException(
             status_code=409,
-            detail={"code": ErrorCode.EPOCH_CONFLICT.value, "message": "Provider or mode_epoch mismatch"},
+            detail={
+                "code": ErrorCode.EPOCH_CONFLICT.value,
+                "message": "Provider or mode_epoch mismatch",
+            },
         )
 
     req_hash = _request_hash(req)
@@ -172,7 +179,11 @@ def submit_order(
                 status_code=409,
                 detail={
                     "code": ErrorCode.EPOCH_CONFLICT.value,
-                    "message": str(last_err) if last_err else "CAS conflict on flight slot reserve",
+                    "message": (
+                        str(last_err)
+                        if last_err
+                        else "CAS conflict on flight slot reserve"
+                    ),
                 },
             )
     try:
@@ -205,7 +216,9 @@ def submit_order(
             rt.idempotency_cache[idem_key] = payload.model_dump()
             return payload
 
-        adapter = rt.paperview if req.provider_id == ProviderId.PAPERVIEW else rt.binance_spot
+        adapter = (
+            rt.paperview if req.provider_id == ProviderId.PAPERVIEW else rt.binance_spot
+        )
         order_req = OrderRequest(
             client_order_id=req.client_order_id,
             provider_id=req.provider_id,
@@ -236,7 +249,11 @@ def submit_order(
         payload = OrderSubmitResponse(
             accepted=result.accepted,
             status=result.status,
-            code=None if result.accepted else (getattr(result, "code", None) or ErrorCode.GATE_REJECTED),
+            code=(
+                None
+                if result.accepted
+                else (getattr(result, "code", None) or ErrorCode.GATE_REJECTED)
+            ),
             exchange_order_id=result.exchange_order_id,
             filled_qty=result.filled_qty,
             avg_fill_price=result.avg_fill_price,
