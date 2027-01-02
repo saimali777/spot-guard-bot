@@ -1,4 +1,2 @@
-from db.repository import (
-    EpochConflictError as EpochConflictError,
-    PostgresRepository as PostgresRepository,
-)
+from db.repository import EpochConflictError as EpochConflictError
+from db.repository import PostgresRepository as PostgresRepository
