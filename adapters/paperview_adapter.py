@@ -116,6 +116,6 @@ class PaperViewAdapter(ExecutionAdapter):
     ) -> bool:
         key = (mode_epoch, client_order_id)
         existing = self._orders.get(key)
-        if existing is None or existing.status == "FILLED":
+        if existing is None or existing.status == "FILLED":  # noqa: SIM103
             return False
         return True

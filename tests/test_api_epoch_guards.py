@@ -7,7 +7,9 @@ from api.main import app
 
 
 def _reset_runtime() -> None:
-    import os, psycopg
+    import os
+
+    import psycopg
 
     dsn = os.environ.get("DATABASE_URL")
     if dsn:

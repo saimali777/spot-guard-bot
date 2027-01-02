@@ -1,5 +1,6 @@
 ﻿from dataclasses import replace
 from decimal import Decimal
+
 from fastapi.testclient import TestClient
 
 from adapters.base import OrderRequest

@@ -1,15 +1,15 @@
-from dataclasses import replace
-from decimal import Decimal
 import hashlib
 import json
+from dataclasses import replace
+from decimal import Decimal
 
-from db.repository import EpochConflictError
 from fastapi import APIRouter, Depends, Header, HTTPException
 
 from adapters.base import OrderRequest
 from api.dependencies import AppRuntime, get_runtime
 from api.routes_session import _persist_snapshot_cas, _to_response
 from api.schemas import OrderSubmitRequest, OrderSubmitResponse
+from db.repository import EpochConflictError
 from engine.enums import ErrorCode, ProviderId
 from engine.risk_gate import evaluate_entry_gate
 from engine.state_machine import settle_order_fill

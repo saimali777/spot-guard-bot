@@ -2,9 +2,9 @@ from decimal import Decimal
 from unittest.mock import patch
 from uuid import uuid4
 
-from fastapi.testclient import TestClient
 import psycopg
 import pytest
+from fastapi.testclient import TestClient
 
 from adapters.binance_spot_adapter import BinanceSpotAdapter
 from adapters.paperview_adapter import PaperViewAdapter

@@ -1,13 +1,13 @@
-from datetime import datetime, timezone
+from datetime import UTC, datetime, timezone
 from zoneinfo import ZoneInfo
 
 
 def utc_now() -> datetime:
-    return datetime.now(timezone.utc)
+    return datetime.now(UTC)
 
 
 def compute_cycle_key(ts: datetime, tz_name: str = "UTC") -> str:
-    aware = ts.astimezone(timezone.utc) if ts.tzinfo is None else ts
+    aware = ts.astimezone(UTC) if ts.tzinfo is None else ts
     local_dt = aware.astimezone(ZoneInfo(tz_name))
     return local_dt.strftime("%Y-%m")
 

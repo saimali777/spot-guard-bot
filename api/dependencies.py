@@ -1,7 +1,7 @@
-from dataclasses import dataclass
-from decimal import Decimal
 import logging
 import os
+from dataclasses import dataclass
+from decimal import Decimal
 
 from adapters.binance_spot_adapter import BinanceSpotAdapter
 from adapters.paperview_adapter import PaperViewAdapter
@@ -63,7 +63,7 @@ def create_default_runtime() -> AppRuntime:
     if repo is not None:
         try:
             snap = repo.fetch_session()
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001
             logger.warning(
                 "Failed to load initial session from PostgreSQL; keeping default snapshot in memory: %s",
                 exc,
