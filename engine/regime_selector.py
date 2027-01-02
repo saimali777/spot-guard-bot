@@ -22,7 +22,10 @@ def select_sticky_timeframe(
     if candles_in_current_tf < min_hold_candles:
         return RegimeDecision(current_timeframe, regime_tag, False)
 
-    if candidate_timeframe != current_timeframe and (candidate_score - current_score) >= switch_margin:
+    if (
+        candidate_timeframe != current_timeframe
+        and (candidate_score - current_score) >= switch_margin
+    ):
         return RegimeDecision(candidate_timeframe, regime_tag, True)
 
     return RegimeDecision(current_timeframe, regime_tag, False)

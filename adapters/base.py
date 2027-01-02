@@ -25,7 +25,9 @@ class OrderRequest:
 @dataclass(frozen=True)
 class OrderResult:
     accepted: bool
-    status: str  # "SUBMITTED" | "PARTIALLY_FILLED" | "FILLED" | "REJECTED" | "RECONCILING"
+    status: (
+        str  # "SUBMITTED" | "PARTIALLY_FILLED" | "FILLED" | "REJECTED" | "RECONCILING"
+    )
     exchange_order_id: str | None
     filled_qty: Decimal
     avg_fill_price: Decimal
@@ -42,9 +44,18 @@ class ExecutionAdapter(ABC):
         raise NotImplementedError
 
     @abstractmethod
-    def fetch_order(self, *, mode_epoch: int, client_order_id: UUID, exchange_order_id: str | None) -> OrderResult:
+    def fetch_order(
+        self, *, mode_epoch: int, client_order_id: UUID, exchange_order_id: str | None
+    ) -> OrderResult:
         raise NotImplementedError
 
     @abstractmethod
-    def cancel_order(self, *, mode_epoch: int, symbol: str, client_order_id: UUID, exchange_order_id: str | None) -> bool:
+    def cancel_order(
+        self,
+        *,
+        mode_epoch: int,
+        symbol: str,
+        client_order_id: UUID,
+        exchange_order_id: str | None
+    ) -> bool:
         raise NotImplementedError

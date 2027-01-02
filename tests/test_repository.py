@@ -95,8 +95,13 @@ def test_save_session_cas_raises_epoch_conflict(monkeypatch: pytest.MonkeyPatch)
     assert conn.committed is False
 
 
-def test_append_ledger_and_idempotency_executes_both_inserts(monkeypatch: pytest.MonkeyPatch):
-    cursor = _FakeCursor(fetchone_queue=[("paperview", "2026-12", Decimal(0)), (Decimal(10000),), (1,)], executed=[])
+def test_append_ledger_and_idempotency_executes_both_inserts(
+    monkeypatch: pytest.MonkeyPatch,
+):
+    cursor = _FakeCursor(
+        fetchone_queue=[("paperview", "2026-12", Decimal(0)), (Decimal(10000),), (1,)],
+        executed=[],
+    )
     conn = _FakeConn(cursor_obj=cursor)
     repo = PostgresRepository(dsn="postgresql://fake")
     monkeypatch.setattr(repo, "_connect", lambda: conn)

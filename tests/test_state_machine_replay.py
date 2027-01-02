@@ -129,21 +129,28 @@ def test_gate_blocks_stale_and_low_confidence():
 
 def test_monthly_rollover_resets_counters_and_stays_disarmed():
     snap = _base_snap()
-    snap = settle_order_fill(snap, pnl_delta=Decimal(15), count_as_trade=True, flight_delta=0)
+    snap = settle_order_fill(
+        snap, pnl_delta=Decimal(15), count_as_trade=True, flight_delta=0
+    )
     rolled = rollover_monthly_cycle(snap, "2027-01")
     assert rolled.cycle_key == "2027-01"
     assert rolled.trades_used == 0
     assert rolled.daily_realized_pnl == Decimal(0)
     assert rolled.state == SessionState.DISARMED_IDLE
 
+
 def test_in_flight_orders_block_arm_and_reset():
-    snap = replace(_base_snap(), state=SessionState.KILLED_MANUAL, active_flight_orders=1)
+    snap = replace(
+        _base_snap(), state=SessionState.KILLED_MANUAL, active_flight_orders=1
+    )
 
     reset_blocked = reset_killed_to_disarmed(snap, "paperview", 1)
     assert not reset_blocked.ok
     assert reset_blocked.code == ErrorCode.RECONCILING_FLIGHT
 
-    settled = settle_order_fill(snap, pnl_delta=Decimal(0), count_as_trade=False, flight_delta=-1)
+    settled = settle_order_fill(
+        snap, pnl_delta=Decimal(0), count_as_trade=False, flight_delta=-1
+    )
     assert settled.active_flight_orders == 0
     assert settled.state == SessionState.KILLED_MANUAL
 
@@ -153,7 +160,9 @@ def test_in_flight_orders_block_arm_and_reset():
 
 
 def test_late_fill_preserves_killed_state_and_sets_loss_lock():
-    killed = replace(_base_snap(), state=SessionState.KILLED_MANUAL, active_flight_orders=1)
+    killed = replace(
+        _base_snap(), state=SessionState.KILLED_MANUAL, active_flight_orders=1
+    )
     settled = settle_order_fill(killed, pnl_delta=Decimal(-150), count_as_trade=True)
 
     assert settled.state == SessionState.KILLED_MANUAL

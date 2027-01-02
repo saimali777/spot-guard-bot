@@ -23,9 +23,6 @@ def _normalize_session_id(session_id: int | str) -> int:
 
 
 @dataclass
-
-
-
 class PostgresRepository:
     dsn: str
 
@@ -159,7 +156,11 @@ class PostgresRepository:
             if row is None:
                 return None
             raw_payload, payload_hash = row[0], row[1]
-            payload = raw_payload if isinstance(raw_payload, dict) else json.loads(raw_payload)
+            payload = (
+                raw_payload
+                if isinstance(raw_payload, dict)
+                else json.loads(raw_payload)
+            )
             return {"response_json": payload, "payload_hash": payload_hash}
 
     def get_idempotent_response(
@@ -253,7 +254,9 @@ class PostgresRepository:
             else:
                 cur.execute(cycle_bal_sql, (provider_id, mode_epoch, cycle_key))
                 cyc_row = cur.fetchone()
-                base_bal = Decimal(str(cyc_row[0])) if cyc_row is not None else Decimal(0)
+                base_bal = (
+                    Decimal(str(cyc_row[0])) if cyc_row is not None else Decimal(0)
+                )
             balance_after = base_bal + Decimal(str(amount_delta))
 
             cur.execute(seq_sql, (sid,))
@@ -261,7 +264,16 @@ class PostgresRepository:
 
             cur.execute(
                 ledger_sql,
-                (sid, provider_id, mode_epoch, cycle_key, entry_type, amount_delta, balance_after, next_seq),
+                (
+                    sid,
+                    provider_id,
+                    mode_epoch,
+                    cycle_key,
+                    entry_type,
+                    amount_delta,
+                    balance_after,
+                    next_seq,
+                ),
             )
             cur.execute(
                 idem_sql,
@@ -296,5 +308,7 @@ class PostgresRepository:
         with self._connect() as conn, conn.cursor() as cur:
             cur.execute(select_sql, (provider_id, mode_epoch, cycle_key))
             if cur.fetchone() is None:
-                cur.execute(insert_sql, (provider_id, mode_epoch, cycle_key, starting_balance))
+                cur.execute(
+                    insert_sql, (provider_id, mode_epoch, cycle_key, starting_balance)
+                )
             conn.commit()

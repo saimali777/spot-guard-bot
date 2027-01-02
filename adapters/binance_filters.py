@@ -31,7 +31,9 @@ def validate_and_quantize_order(
     q_price = quantize_down(to_decimal(price), filters.tick_size)
 
     if q_qty <= Decimal(0) or q_price <= Decimal(0):
-        return FilterValidation(False, Decimal(0), Decimal(0), "Quantized qty or price is zero")
+        return FilterValidation(
+            False, Decimal(0), Decimal(0), "Quantized qty or price is zero"
+        )
 
     if q_qty < filters.min_qty:
         return FilterValidation(False, q_qty, q_price, "Below LOT_SIZE min_qty")

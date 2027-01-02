@@ -51,9 +51,13 @@ class PaperViewAdapter(ExecutionAdapter):
 
         slip_mult = to_decimal(self.slippage_bps) / Decimal(10000)
         if req.side == "BUY":
-            fill_price = quantize_down(req.ref_price * (Decimal(1) + slip_mult), PRECISION_8)
+            fill_price = quantize_down(
+                req.ref_price * (Decimal(1) + slip_mult), PRECISION_8
+            )
         elif req.side == "SELL":
-            fill_price = quantize_down(max(Decimal(0), req.ref_price * (Decimal(1) - slip_mult)), PRECISION_8)
+            fill_price = quantize_down(
+                max(Decimal(0), req.ref_price * (Decimal(1) - slip_mult)), PRECISION_8
+            )
         else:
             rejected = OrderResult(
                 accepted=False,
@@ -85,7 +89,9 @@ class PaperViewAdapter(ExecutionAdapter):
         self._orders[key] = result
         return result
 
-    def fetch_order(self, *, mode_epoch: int, client_order_id: UUID, exchange_order_id: str | None) -> OrderResult:
+    def fetch_order(
+        self, *, mode_epoch: int, client_order_id: UUID, exchange_order_id: str | None
+    ) -> OrderResult:
         key = (mode_epoch, client_order_id)
         if key in self._orders:
             return self._orders[key]
@@ -100,7 +106,14 @@ class PaperViewAdapter(ExecutionAdapter):
             reason="Order not found in epoch",
         )
 
-    def cancel_order(self, *, mode_epoch: int, symbol: str, client_order_id: UUID, exchange_order_id: str | None) -> bool:
+    def cancel_order(
+        self,
+        *,
+        mode_epoch: int,
+        symbol: str,
+        client_order_id: UUID,
+        exchange_order_id: str | None,
+    ) -> bool:
         key = (mode_epoch, client_order_id)
         existing = self._orders.get(key)
         if existing is None or existing.status == "FILLED":

@@ -28,22 +28,35 @@ class TransitionResult:
     message: str
 
 
-def _check_epoch(snap: SessionSnapshot, req_provider: str, req_epoch: int) -> TransitionResult | None:
+def _check_epoch(
+    snap: SessionSnapshot, req_provider: str, req_epoch: int
+) -> TransitionResult | None:
     if snap.provider_id != req_provider or snap.mode_epoch != req_epoch:
-        return TransitionResult(False, ErrorCode.EPOCH_CONFLICT, snap, "Provider or mode_epoch mismatch")
+        return TransitionResult(
+            False, ErrorCode.EPOCH_CONFLICT, snap, "Provider or mode_epoch mismatch"
+        )
     return None
 
 
-def arm_session(snap: SessionSnapshot, req_provider: str, req_epoch: int) -> TransitionResult:
+def arm_session(
+    snap: SessionSnapshot, req_provider: str, req_epoch: int
+) -> TransitionResult:
     conflict = _check_epoch(snap, req_provider, req_epoch)
     if conflict:
         return conflict
 
     if snap.daily_loss_locked or snap.state == SessionState.LOCKED_DAILY_LOSS:
-        return TransitionResult(False, ErrorCode.LOCKED_DAILY_LOSS, snap, "Cannot arm while daily loss locked")
+        return TransitionResult(
+            False,
+            ErrorCode.LOCKED_DAILY_LOSS,
+            snap,
+            "Cannot arm while daily loss locked",
+        )
 
     if snap.state == SessionState.RECONCILING_FLIGHT or snap.active_flight_orders > 0:
-        return TransitionResult(False, ErrorCode.RECONCILING_FLIGHT, snap, "In-flight reconciliation active")
+        return TransitionResult(
+            False, ErrorCode.RECONCILING_FLIGHT, snap, "In-flight reconciliation active"
+        )
 
     if snap.state == SessionState.KILLED_MANUAL:
         return TransitionResult(
@@ -53,37 +66,60 @@ def arm_session(snap: SessionSnapshot, req_provider: str, req_epoch: int) -> Tra
             "Session is killed; reset to DISARMED_IDLE before re-arming",
         )
 
-    updated = replace(snap, state=SessionState.ACTIVE_MONITORING, session_version=snap.session_version + 1)
+    updated = replace(
+        snap,
+        state=SessionState.ACTIVE_MONITORING,
+        session_version=snap.session_version + 1,
+    )
     return TransitionResult(True, None, updated, "Session armed")
 
 
-def reset_killed_to_disarmed(snap: SessionSnapshot, req_provider: str, req_epoch: int) -> TransitionResult:
+def reset_killed_to_disarmed(
+    snap: SessionSnapshot, req_provider: str, req_epoch: int
+) -> TransitionResult:
     conflict = _check_epoch(snap, req_provider, req_epoch)
     if conflict:
         return conflict
 
     if snap.active_flight_orders > 0:
-        return TransitionResult(False, ErrorCode.RECONCILING_FLIGHT, snap, "Wait for in-flight orders")
+        return TransitionResult(
+            False, ErrorCode.RECONCILING_FLIGHT, snap, "Wait for in-flight orders"
+        )
 
     if snap.state != SessionState.KILLED_MANUAL:
-        return TransitionResult(False, ErrorCode.GATE_REJECTED, snap, "Session is not in KILLED_MANUAL state")
+        return TransitionResult(
+            False,
+            ErrorCode.GATE_REJECTED,
+            snap,
+            "Session is not in KILLED_MANUAL state",
+        )
 
-    updated = replace(snap, state=SessionState.DISARMED_IDLE, session_version=snap.session_version + 1)
+    updated = replace(
+        snap, state=SessionState.DISARMED_IDLE, session_version=snap.session_version + 1
+    )
     return TransitionResult(True, None, updated, "Reset to disarmed idle")
 
 
-def extend_trade_limit(snap: SessionSnapshot, req_provider: str, req_epoch: int, extra_trades: int) -> TransitionResult:
+def extend_trade_limit(
+    snap: SessionSnapshot, req_provider: str, req_epoch: int, extra_trades: int
+) -> TransitionResult:
     conflict = _check_epoch(snap, req_provider, req_epoch)
     if conflict:
         return conflict
 
     if extra_trades <= 0:
-        return TransitionResult(False, ErrorCode.GATE_REJECTED, snap, "extra_trades must be positive")
+        return TransitionResult(
+            False, ErrorCode.GATE_REJECTED, snap, "extra_trades must be positive"
+        )
 
     updated = replace(
         snap,
         extra_limit_approved=snap.extra_limit_approved + extra_trades,
-        state=SessionState.ACTIVE_MONITORING if snap.state == SessionState.PAUSED_LIMIT_REACHED else snap.state,
+        state=(
+            SessionState.ACTIVE_MONITORING
+            if snap.state == SessionState.PAUSED_LIMIT_REACHED
+            else snap.state
+        ),
         session_version=snap.session_version + 1,
     )
     return TransitionResult(True, None, updated, "Trade limit extended")
@@ -139,16 +175,22 @@ def settle_order_fill(
     )
 
 
-def kill_session(snap: SessionSnapshot, req_provider: str, req_epoch: int) -> TransitionResult:
+def kill_session(
+    snap: SessionSnapshot, req_provider: str, req_epoch: int
+) -> TransitionResult:
     conflict = _check_epoch(snap, req_provider, req_epoch)
     if conflict:
         return conflict
 
-    updated = replace(snap, state=SessionState.KILLED_MANUAL, session_version=snap.session_version + 1)
+    updated = replace(
+        snap, state=SessionState.KILLED_MANUAL, session_version=snap.session_version + 1
+    )
     return TransitionResult(True, None, updated, "Manual kill switch engaged")
 
 
-def rollover_monthly_cycle(snap: SessionSnapshot, new_cycle_key: str) -> SessionSnapshot:
+def rollover_monthly_cycle(
+    snap: SessionSnapshot, new_cycle_key: str
+) -> SessionSnapshot:
     # History is never deleted; counters reset and manual arm stays required.
     return replace(
         snap,

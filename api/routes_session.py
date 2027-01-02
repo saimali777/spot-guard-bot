@@ -42,12 +42,21 @@ def _to_response(rt: AppRuntime) -> SessionStateResponse:
 
 def _raise_transition_error(code: ErrorCode | None, detail: str) -> None:
     if code == ErrorCode.EPOCH_CONFLICT:
-        raise HTTPException(status_code=409, detail={"code": code.value, "message": detail})
+        raise HTTPException(
+            status_code=409, detail={"code": code.value, "message": detail}
+        )
     if code == ErrorCode.RECONCILING_FLIGHT:
-        raise HTTPException(status_code=409, detail={"code": code.value, "message": detail})
+        raise HTTPException(
+            status_code=409, detail={"code": code.value, "message": detail}
+        )
     if code == ErrorCode.LOCKED_DAILY_LOSS:
-        raise HTTPException(status_code=423, detail={"code": code.value, "message": detail})
-    raise HTTPException(status_code=422, detail={"code": (code.value if code else "GATE_REJECTED"), "message": detail})
+        raise HTTPException(
+            status_code=423, detail={"code": code.value, "message": detail}
+        )
+    raise HTTPException(
+        status_code=422,
+        detail={"code": (code.value if code else "GATE_REJECTED"), "message": detail},
+    )
 
 
 def _persist_snapshot_cas(
@@ -78,7 +87,9 @@ def get_session_state(rt: AppRuntime = Depends(get_runtime)) -> SessionStateResp
 
 
 @router.post("/arm", response_model=SessionStateResponse)
-def post_arm(req: EpochCommandRequest, rt: AppRuntime = Depends(get_runtime)) -> SessionStateResponse:
+def post_arm(
+    req: EpochCommandRequest, rt: AppRuntime = Depends(get_runtime)
+) -> SessionStateResponse:
     res = arm_session(rt.snapshot, req.provider_id.value, req.mode_epoch)
     if not res.ok:
         _raise_transition_error(res.code, res.message)
@@ -88,7 +99,9 @@ def post_arm(req: EpochCommandRequest, rt: AppRuntime = Depends(get_runtime)) ->
 
 
 @router.post("/kill", response_model=SessionStateResponse)
-def post_kill(req: EpochCommandRequest, rt: AppRuntime = Depends(get_runtime)) -> SessionStateResponse:
+def post_kill(
+    req: EpochCommandRequest, rt: AppRuntime = Depends(get_runtime)
+) -> SessionStateResponse:
     res = kill_session(rt.snapshot, req.provider_id.value, req.mode_epoch)
     if not res.ok:
         _raise_transition_error(res.code, res.message)
@@ -98,7 +111,9 @@ def post_kill(req: EpochCommandRequest, rt: AppRuntime = Depends(get_runtime)) -
 
 
 @router.post("/reset-killed", response_model=SessionStateResponse)
-def post_reset_killed(req: EpochCommandRequest, rt: AppRuntime = Depends(get_runtime)) -> SessionStateResponse:
+def post_reset_killed(
+    req: EpochCommandRequest, rt: AppRuntime = Depends(get_runtime)
+) -> SessionStateResponse:
     res = reset_killed_to_disarmed(rt.snapshot, req.provider_id.value, req.mode_epoch)
     if not res.ok:
         _raise_transition_error(res.code, res.message)
@@ -108,8 +123,12 @@ def post_reset_killed(req: EpochCommandRequest, rt: AppRuntime = Depends(get_run
 
 
 @router.post("/extend-limit", response_model=SessionStateResponse)
-def post_extend_limit(req: ExtendLimitRequest, rt: AppRuntime = Depends(get_runtime)) -> SessionStateResponse:
-    res = extend_trade_limit(rt.snapshot, req.provider_id.value, req.mode_epoch, req.extra_trades)
+def post_extend_limit(
+    req: ExtendLimitRequest, rt: AppRuntime = Depends(get_runtime)
+) -> SessionStateResponse:
+    res = extend_trade_limit(
+        rt.snapshot, req.provider_id.value, req.mode_epoch, req.extra_trades
+    )
     if not res.ok:
         _raise_transition_error(res.code, res.message)
     prev = rt.snapshot
@@ -118,11 +137,16 @@ def post_extend_limit(req: ExtendLimitRequest, rt: AppRuntime = Depends(get_runt
 
 
 @router.post("/switch-provider", response_model=SessionStateResponse)
-def post_switch_provider(req: ProviderSwitchRequest, rt: AppRuntime = Depends(get_runtime)) -> SessionStateResponse:
+def post_switch_provider(
+    req: ProviderSwitchRequest, rt: AppRuntime = Depends(get_runtime)
+) -> SessionStateResponse:
     if rt.snapshot.active_flight_orders > 0:
         raise HTTPException(
             status_code=409,
-            detail={"code": ErrorCode.RECONCILING_FLIGHT.value, "message": "Cannot switch provider with in-flight orders"},
+            detail={
+                "code": ErrorCode.RECONCILING_FLIGHT.value,
+                "message": "Cannot switch provider with in-flight orders",
+            },
         )
     prev = rt.snapshot
     candidate = replace(

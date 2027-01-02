@@ -8,7 +8,9 @@ from adapters.paperview_adapter import PaperViewAdapter
 from engine.enums import ProviderId
 
 
-def _req(*, epoch: int = 1, side: str = "BUY", qty: str = "0.01", price: str = "50000") -> OrderRequest:
+def _req(
+    *, epoch: int = 1, side: str = "BUY", qty: str = "0.01", price: str = "50000"
+) -> OrderRequest:
     return OrderRequest(
         client_order_id=uuid4(),
         provider_id=ProviderId.PAPERVIEW,

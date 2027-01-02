@@ -121,6 +121,7 @@ def test_orders_submit_gate_rejection_is_idempotent_in_cache():
         rt.in_flight_keys.clear()
         rt.in_flight_keys.update(prev_in_flight)
 
+
 def test_orders_submit_same_key_different_payload_returns_409():
     rt = dependencies.get_runtime()
     prev_repo = rt.repository
@@ -228,7 +229,9 @@ def test_orders_submit_in_flight_duplicate_tap_returns_409():
             "expected_rr": "1.80",
             "tick_age_ms": 200,
         }
-        r = client.post("/orders/submit", json=body, headers={"Idempotency-Key": idem_key})
+        r = client.post(
+            "/orders/submit", json=body, headers={"Idempotency-Key": idem_key}
+        )
         assert r.status_code == 409
     finally:
         rt.repository = prev_repo
